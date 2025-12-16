@@ -1,0 +1,89 @@
+{% extends "detector/base.html" %}
+
+{% block title %}Upload Image - FER{% endblock %}
+
+{% block content %}
+<div class="max-w-2xl mx-auto">
+    <h1 class="text-3xl font-bold mb-8 text-center">Upload Image</h1>
+
+    <form method="post" enctype="multipart/form-data" class="bg-gray-800 p-6 rounded-lg border border-gray-700">
+        {% csrf_token %}
+        
+        <!-- Model Selection -->
+        <div class="mb-6">
+            <label class="block text-sm font-medium mb-2">Select Model</label>
+            <select name="model" class="w-full bg-gray-700 border border-gray-600 rounded px-4 py-2 text-white">
+                <option value="custom_cnn_model">Custom Deep CNN (Fast)</option>
+                <option value="face_emotion_model">Face Emotion Detection (Balanced)</option>
+                <option value="convnext_model">ConvNeXt Tiny (Accurate)</option>
+            </select>
+        </div>
+
+        <!-- File Upload -->
+        <div class="mb-6">
+            <label class="block text-sm font-medium mb-2">Choose Image</label>
+            <input type="file" name="image" accept="image/*" required 
+                   class="w-full bg-gray-700 border border-gray-600 rounded px-4 py-2 text-white file:mr-4 file:py-2 file:px-4 file:rounded file:border-0 file:bg-blue-600 file:text-white hover:file:bg-blue-700">
+        </div>
+
+        <!-- Face Detection Toggle -->
+        <div class="mb-6 flex items-center">
+            <input type="checkbox" name="use_face_detection" id="face_detection" checked 
+                   class="w-4 h-4 text-blue-600 bg-gray-700 border-gray-600 rounded">
+            <label for="face_detection" class="ml-2 text-sm">Enable face detection</label>
+        </div>
+
+        <!-- Submit Button -->
+        <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-3 rounded transition">
+            Analyze Emotion
+        </button>
+    </form>
+
+    <!-- Results -->
+    {% if result %}
+    <div class="mt-8 bg-gray-800 p-6 rounded-lg border border-gray-700">
+        <h2 class="text-2xl font-bold mb-4">Results</h2>
+        
+        {% if result.image_url %}
+        <div class="mb-6">
+            <img src="{{ result.image_url }}" alt="Uploaded" class="max-w-full h-auto rounded">
+        </div>
+        {% endif %}
+
+        <div class="space-y-3">
+            <div class="flex justify-between items-center">
+                <span class="font-semibold">Emotion:</span>
+                <span class="text-2xl capitalize">{{ result.emotion }}</span>
+            </div>
+            <div class="flex justify-between items-center">
+                <span class="font-semibold">Confidence:</span>
+                <span class="text-xl text-blue-400">{{ result.confidence|floatformat:1 }}%</span>
+            </div>
+            
+            {% if result.probabilities %}
+            <div class="mt-4">
+                <p class="font-semibold mb-2">All Probabilities:</p>
+                {% for emotion, prob in result.probabilities.items %}
+                <div class="mb-2">
+                    <div class="flex justify-between text-sm mb-1">
+                        <span>{{ emotion|title }}</span>
+                        <span>{{ prob }}%</span>
+                    </div>
+                    <div class="w-full bg-gray-700 rounded-full h-2">
+                        <div class="bg-blue-600 h-2 rounded-full" style="width: {{ prob }}%"></div>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+            {% endif %}
+        </div>
+    </div>
+    {% endif %}
+
+    {% if error %}
+    <div class="mt-8 bg-red-900 border border-red-700 text-red-200 px-4 py-3 rounded">
+        <strong>Error:</strong> {{ error }}
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

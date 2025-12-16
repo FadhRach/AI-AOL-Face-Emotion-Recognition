@@ -1,0 +1,231 @@
+{% extends "detector/base.html" %}
+
+{% block title %}Webcam Detection - FER{% endblock %}
+
+{% block content %}
+<div class="max-w-7xl mx-auto">
+    <h1 class="text-3xl font-bold mb-8 text-center">Real-time Webcam Detection</h1>
+
+    <div class="grid lg:grid-cols-3 gap-6">
+        <!-- Video Section -->
+        <div class="lg:col-span-2 bg-gray-800 p-6 rounded-lg border border-gray-700">
+            <h2 class="text-xl font-semibold mb-4">Camera Feed</h2>
+            
+            <!-- Model Selection -->
+            <div class="mb-4">
+                <label class="block text-sm font-medium mb-2">Model</label>
+                <select id="modelSelect" class="w-full bg-gray-700 border border-gray-600 rounded px-4 py-2 text-white">
+                    <option value="custom_cnn_model">Custom CNN (Fast)</option>
+                    <option value="face_emotion_model">Face Emotion (Balanced)</option>
+                    <option value="convnext_model">ConvNeXt (Accurate)</option>
+                </select>
+            </div>
+
+            <!-- Video Container with Overlay -->
+            <div class="relative mb-4" style="height: 480px;">
+                <video id="video" autoplay class="w-full h-full bg-black rounded object-cover"></video>
+                <canvas id="overlay" class="absolute top-0 left-0 w-full h-full pointer-events-none"></canvas>
+            </div>
+            <canvas id="canvas" style="display:none;"></canvas>
+
+            <!-- Controls -->
+            <div class="flex gap-2">
+                <button id="startBtn" class="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2 rounded transition">
+                    Start Camera
+                </button>
+                <button id="stopBtn" class="flex-1 bg-red-600 hover:bg-red-700 text-white font-semibold py-2 rounded transition" disabled>
+                    Stop Camera
+                </button>
+            </div>
+        </div>
+
+        <!-- Results Section -->
+        <div class="bg-gray-800 p-6 rounded-lg border border-gray-700">
+            <h2 class="text-xl font-semibold mb-4">Detection Results</h2>
+            
+            <div id="results" class="text-center py-8 text-gray-400">
+                Start camera to begin detection
+            </div>
+
+            <div id="emotionData" style="display:none;">
+                <div class="mb-6 text-center">
+                    <div class="text-5xl mb-2" id="emotionEmoji">😐</div>
+                    <div class="text-3xl font-bold mb-1" id="emotionLabel">-</div>
+                    <div class="text-xl text-blue-400" id="emotionConfidence">0%</div>
+                </div>
+
+                <div id="probabilities"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+const video = document.getElementById('video');
+const canvas = document.getElementById('canvas');
+const overlay = document.getElementById('overlay');
+const ctx = canvas.getContext('2d');
+const overlayCtx = overlay.getContext('2d');
+const startBtn = document.getElementById('startBtn');
+const stopBtn = document.getElementById('stopBtn');
+const modelSelect = document.getElementById('modelSelect');
+const results = document.getElementById('results');
+const emotionData = document.getElementById('emotionData');
+
+let stream = null;
+let detectionInterval = null;
+let currentFaceBox = null;
+
+const emotionEmojis = {
+    'angry': '😠',
+    'disgust': '🤢',
+    'fear': '😨',
+    'happy': '😊',
+    'sad': '😢',
+    'surprise': '😮',
+    'neutral': '😐'
+};
+
+// Resize overlay canvas to match video
+function resizeOverlay() {
+    overlay.width = video.offsetWidth;
+    overlay.height = video.offsetHeight;
+}
+
+video.addEventListener('loadedmetadata', resizeOverlay);
+window.addEventListener('resize', resizeOverlay);
+
+startBtn.addEventListener('click', async () => {
+    try {
+        stream = await navigator.mediaDevices.getUserMedia({ 
+            video: { width: 1280, height: 720 } 
+        });
+        video.srcObject = stream;
+        startBtn.disabled = true;
+        stopBtn.disabled = false;
+        
+        // Wait for video to load
+        video.addEventListener('loadedmetadata', () => {
+            resizeOverlay();
+            // Start detection
+            detectionInterval = setInterval(detectEmotion, 800);
+        });
+    } catch (err) {
+        alert('Error accessing camera: ' + err.message);
+    }
+});
+
+stopBtn.addEventListener('click', () => {
+    if (stream) {
+        stream.getTracks().forEach(track => track.stop());
+        video.srcObject = null;
+    }
+    if (detectionInterval) {
+        clearInterval(detectionInterval);
+    }
+    // Clear overlay
+    overlayCtx.clearRect(0, 0, overlay.width, overlay.height);
+    currentFaceBox = null;
+    
+    startBtn.disabled = false;
+    stopBtn.disabled = true;
+    results.style.display = 'block';
+    emotionData.style.display = 'none';
+    results.innerHTML = 'Camera stopped';
+});
+
+async function detectEmotion() {
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    ctx.drawImage(video, 0, 0);
+    
+    canvas.toBlob(async (blob) => {
+        const formData = new FormData();
+        formData.append('image', blob, 'frame.jpg');
+        formData.append('model', modelSelect.value);
+        
+        try {
+            const response = await fetch('/api/predict/', {
+                method: 'POST',
+                body: formData
+            });
+            
+            const data = await response.json();
+            
+            if (data.emotion) {
+                results.style.display = 'none';
+                emotionData.style.display = 'block';
+                
+                // Update emotion display
+                const emotionKey = data.emotion.toLowerCase();
+                document.getElementById('emotionEmoji').textContent = emotionEmojis[emotionKey] || '😐';
+                document.getElementById('emotionLabel').textContent = data.emotion;
+                document.getElementById('emotionConfidence').textContent = data.confidence.toFixed(1) + '%';
+                
+                // Draw face detection box if available
+                if (data.face_box) {
+                    currentFaceBox = data.face_box;
+                    drawFaceBox(data.face_box, data.emotion);
+                }
+                
+                // Update probabilities
+                let probHtml = '';
+                for (const [emotion, prob] of Object.entries(data.probabilities)) {
+                    const percentage = parseFloat(prob).toFixed(1);
+                    probHtml += `
+                        <div class="mb-2">
+                            <div class="flex justify-between text-sm mb-1">
+                                <span class="capitalize">${emotion}</span>
+                                <span>${percentage}%</span>
+                            </div>
+                            <div class="w-full bg-gray-700 rounded-full h-2">
+                                <div class="bg-blue-600 h-2 rounded-full transition-all" style="width: ${percentage}%"></div>
+                            </div>
+                        </div>
+                    `;
+                }
+                document.getElementById('probabilities').innerHTML = probHtml;
+            }
+        } catch (err) {
+            console.error('Detection error:', err);
+        }
+    }, 'image/jpeg');
+}
+
+function drawFaceBox(box, emotion) {
+    // Clear previous box
+    overlayCtx.clearRect(0, 0, overlay.width, overlay.height);
+    
+    if (!box || box.length !== 4) return;
+    
+    const [x, y, w, h] = box;
+    
+    // Scale coordinates to overlay size
+    const scaleX = overlay.width / video.videoWidth;
+    const scaleY = overlay.height / video.videoHeight;
+    
+    const scaledX = x * scaleX;
+    const scaledY = y * scaleY;
+    const scaledW = w * scaleX;
+    const scaledH = h * scaleY;
+    
+    // Draw box
+    overlayCtx.strokeStyle = '#10B981'; // Green
+    overlayCtx.lineWidth = 3;
+    overlayCtx.strokeRect(scaledX, scaledY, scaledW, scaledH);
+    
+    // Draw emotion label background
+    const label = emotion.toUpperCase();
+    overlayCtx.font = 'bold 16px sans-serif';
+    const textWidth = overlayCtx.measureText(label).width;
+    const padding = 8;
+    
+    overlayCtx.fillStyle = '#10B981';
+    overlayCtx.fillRect(scaledX, scaledY - 30, textWidth + padding * 2, 26);
+    
+    // Draw emotion label text
+    overlayCtx.fillStyle = '#000000';
+    overlayCtx.fillText(label, scaledX + padding, scaledY - 10);
+}
+</script>
+{% endblock %}

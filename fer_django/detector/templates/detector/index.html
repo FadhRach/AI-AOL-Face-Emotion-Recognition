@@ -1,0 +1,46 @@
+{% extends "detector/base.html" %}
+
+{% block content %}
+<div class="text-center mb-12">
+    <h1 class="text-4xl font-bold mb-4">Facial Expression Recognition</h1>
+    <p class="text-gray-400 text-lg">Detect emotions using Deep Learning</p>
+</div>
+
+<div class="grid md:grid-cols-2 gap-6 max-w-4xl mx-auto">
+    <!-- Upload Card -->
+    <a href="/upload/" class="block p-6 bg-gray-800 rounded-lg border border-gray-700 hover:border-blue-500 transition">
+        <div class="text-center">
+            <div class="text-4xl mb-4">📤</div>
+            <h2 class="text-xl font-semibold mb-2">Upload Image</h2>
+            <p class="text-gray-400">Upload a photo to detect facial expressions</p>
+        </div>
+    </a>
+
+    <!-- Webcam Card -->
+    <a href="/webcam/" class="block p-6 bg-gray-800 rounded-lg border border-gray-700 hover:border-blue-500 transition">
+        <div class="text-center">
+            <div class="text-4xl mb-4">📷</div>
+            <h2 class="text-xl font-semibold mb-2">Webcam Detection</h2>
+            <p class="text-gray-400">Real-time emotion detection from your camera</p>
+        </div>
+    </a>
+</div>
+
+<div class="mt-12 max-w-4xl mx-auto">
+    <h2 class="text-2xl font-bold mb-4">Features</h2>
+    <div class="grid md:grid-cols-3 gap-4">
+        <div class="p-4 bg-gray-800 rounded-lg">
+            <h3 class="font-semibold mb-2">3 Models</h3>
+            <p class="text-sm text-gray-400">Custom CNN, Face Emotion, ConvNeXt</p>
+        </div>
+        <div class="p-4 bg-gray-800 rounded-lg">
+            <h3 class="font-semibold mb-2">7 Emotions</h3>
+            <p class="text-sm text-gray-400">Angry, Disgust, Fear, Happy, Sad, Surprise, Neutral</p>
+        </div>
+        <div class="p-4 bg-gray-800 rounded-lg">
+            <h3 class="font-semibold mb-2">REST API</h3>
+            <p class="text-sm text-gray-400">Integrate with your applications</p>
+        </div>
+    </div>
+</div>
+{% endblock %}
