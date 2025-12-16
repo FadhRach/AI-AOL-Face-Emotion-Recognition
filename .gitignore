@@ -46,12 +46,11 @@ db.sqlite3-journal
 
 # Jupyter Notebook
 .ipynb_checkpoints
-*.ipynb
 
-# Model files (optional - uncomment if models are too large for git)
-# model/*.pth
-# model/*.pt
-# model/*.h5
+# Model files (too large for GitHub)
+model/*.pth
+model/*.pt
+model/*.h5
 
 # Data
 # images/
